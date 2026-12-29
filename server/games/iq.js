@@ -5,13 +5,15 @@ export const COUNTDOWN_MS = 3500;
 export const QUESTION_MS = 30_000;
 export const REVEAL_MS = 4000;
 const COUNTS = [10, 15, 20];
+export const SIZES = [10, 2]; // đua cả nhóm hoặc solo
 
 export function createIq(ctx) {
   let queue = [];
   let used = new Set();
   let phase = 'lobby';
-  let pair = [];
+  let racers = [];
   let count = 15;
+  let size = SIZES[0];
   let deck = [];
   let index = 0;
   let startedAt = 0;
@@ -52,18 +54,18 @@ export function createIq(ctx) {
     });
   }
 
-  const nextPair = () => queue.filter((id) => ctx.online(id)).slice(0, 2);
+  const nextRacers = () => queue.filter((id) => ctx.online(id)).slice(0, size);
   const schedule = (fn, ms) => { cancel = ctx.later(fn, ms); };
 
   function begin(ids, wanted) {
-    if (ids.length !== 2 || !ids.every((id) => ctx.online(id))) return;
-    pair = ids;
+    if (ids.length < 2) return;
+    racers = ids;
     count = COUNTS.includes(wanted) ? wanted : 15;
     deck = pickQuestions(count);
     index = 0;
     result = null;
     answers = new Map();
-    score = new Map(pair.map((id) => [id, { correct: 0, ms: 0 }]));
+    score = new Map(racers.map((id) => [id, { correct: 0, ms: 0 }]));
     phase = 'countdown';
     endsAt = ctx.now() + COUNTDOWN_MS;
     schedule(ask, COUNTDOWN_MS);
@@ -100,26 +102,42 @@ export function createIq(ctx) {
     }
     cancel = null;
     phase = 'finish';
-    const [a, b] = pair.map((id) => score.get(id));
-    const diff = a.correct - b.correct || b.ms - a.ms;
-    const winner = diff === 0 ? null : pair[diff > 0 ? 0 : 1];
-    const margin = Math.abs(a.correct - b.correct);
-    result = {
-      winner,
-      byTime: winner !== null && margin === 0,
-      verdicts: Object.fromEntries(pair.map((id) => [id, verdict({
-        correct: score.get(id).correct, total: deck.length, margin, rng: ctx.rng,
-        outcome: winner === null ? 'draw' : winner === id ? 'win' : 'lose',
-      })])),
-    };
+    result = rank();
     ctx.changed();
   }
+
+  // Đúng nhiều hơn xếp trên, bằng điểm thì ai nhanh hơn; bằng cả hai thì đồng hạng.
+  function rank() {
+    const s = (id) => score.get(id);
+    const ids = [...racers].sort((a, b) => s(b).correct - s(a).correct || s(a).ms - s(b).ms);
+    const same = (a, b) => s(a).correct === s(b).correct && s(a).ms === s(b).ms;
+    const order = [];
+    ids.forEach((id, i) => order.push({ id, rank: i && same(id, ids[i - 1]) ? order[i - 1].rank : i + 1 }));
+    const winner = order[1].rank === 1 ? null : ids[0];
+    const last = order.at(-1).rank;
+    const outcome = (r) => {
+      if (r === 1) return winner ? 'win' : 'draw';
+      if (racers.length > 2) return r === last ? 'last' : 'middle';
+      return 'lose';
+    };
+    return {
+      winner, order,
+      byTime: winner !== null && s(ids[0]).correct === s(ids[1]).correct,
+      verdicts: Object.fromEntries(order.map(({ id, rank: r }) => [id, verdict({
+        correct: s(id).correct, total: deck.length, outcome: outcome(r), rng: ctx.rng,
+        margin: s(ids[0]).correct - s(r === 1 ? ids[1] : id).correct,
+      })])),
+    };
+  }
+
+  // Người mất mạng không làm cả nhóm phải chờ hết giờ.
+  const everyoneAnswered = () => answers.size > 0 && racers.every((id) => answers.has(id) || !ctx.online(id));
 
   function toLobby() {
     cancel?.();
     cancel = null;
     phase = 'lobby';
-    pair = [];
+    racers = [];
     result = null;
   }
 
@@ -128,10 +146,11 @@ export function createIq(ctx) {
       if (!queue.includes(id)) queue.push(id);
     },
     host(action, msg = {}) {
-      if (action === 'start' && phase === 'lobby') begin(nextPair(), msg.count);
-      else if (action === 'rematch' && phase === 'finish') begin(pair, msg.count ?? count);
-      else if (action === 'newPair' && phase === 'finish') {
-        queue = [...queue.filter((id) => !pair.includes(id)), ...pair];
+      if (action === 'start' && phase === 'lobby') begin(nextRacers(), msg.count);
+      else if (action === 'rematch' && phase === 'finish') begin(racers.filter((id) => ctx.online(id)), msg.count ?? count);
+      else if (action === 'size' && phase === 'lobby') size = SIZES.includes(msg.size) ? msg.size : size;
+      else if (action === 'newGroup' && phase === 'finish') {
+        queue = [...queue.filter((id) => !racers.includes(id)), ...racers];
         toLobby();
       } else if (action === 'abort' && phase !== 'lobby') toLobby();
       else return;
@@ -140,18 +159,21 @@ export function createIq(ctx) {
     player(id, msg) {
       // Đúng câu đang hỏi, đúng người, chưa trả lời, còn giờ.
       if (msg.a !== 'answer' || phase !== 'question' || msg.index !== index) return;
-      if (!pair.includes(id) || answers.has(id) || ctx.now() > endsAt) return;
+      if (!racers.includes(id) || answers.has(id) || ctx.now() > endsAt) return;
       if (!Number.isInteger(msg.choice) || msg.choice < 0 || msg.choice > 3) return;
       answers.set(id, { choice: msg.choice, ms: ctx.now() - startedAt });
-      if (answers.size === 2) reveal();
+      if (everyoneAnswered()) reveal();
       else ctx.changed();
     },
+    left(id) {
+      if (phase === 'question' && racers.includes(id) && everyoneAnswered()) reveal();
+    },
     view(id) {
-      const shown = phase === 'lobby' ? nextPair() : pair;
+      const shown = phase === 'lobby' ? nextRacers() : racers;
       const open = phase === 'reveal';
       const v = {
-        phase, total: phase === 'lobby' ? count : deck.length, index, endsAt,
-        pair: shown.map((pid) => ({
+        phase, size, total: phase === 'lobby' ? count : deck.length, index, endsAt,
+        racers: shown.map((pid) => ({
           id: pid, name: ctx.name(pid), online: ctx.online(pid),
           answered: phase === 'question' && answers.has(pid),
           score: phase === 'lobby' ? 0 : score.get(pid).correct,
@@ -173,13 +195,14 @@ export function createIq(ctx) {
       // Chủ phòng có thể cũng là người chơi, nên không để lộ câu của trận đang đấu.
       const running = phase !== 'lobby' && phase !== 'finish';
       const hidden = new Set(running ? deck.map((q) => q.id) : []);
-      return { queue, used: [...used].filter((id) => !hidden.has(id)), running };
+      return { queue, used: [...used].filter((id) => !hidden.has(id)), size, running };
     },
     restore(d) {
       if (!d || !Array.isArray(d.queue) || !Array.isArray(d.used)) throw new Error('bad iq snapshot');
       toLobby();
       queue = [...new Set(d.queue.filter((q) => ctx.ids().includes(q)))];
       used = new Set(d.used);
+      if (SIZES.includes(d.size)) size = d.size;
     },
     stop: toLobby,
   };

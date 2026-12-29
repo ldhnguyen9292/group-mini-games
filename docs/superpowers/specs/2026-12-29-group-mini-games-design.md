@@ -17,7 +17,7 @@ Một trang web nhiều mini game cho nhóm người ngồi chung một chỗ. M
 
 - Tài khoản, bảng xếp hạng lâu dài, cơ sở dữ liệu.
 - Tiền, đặt cược, thanh toán.
-- IQ hơn 2 người cùng đấu; trang quản lý câu hỏi.
+- Trang quản lý câu hỏi.
 
 ## Tránh
 
@@ -60,7 +60,9 @@ Một trang web nhiều mini game cho nhóm người ngồi chung một chỗ. M
 - Màn hình lớn hiện: số vừa sổ thật to, bảng 1-75 đánh dấu số đã ra, số người chơi, và số người đang "chờ 1 số" để tăng kịch tính. (ĐX)
 - Giao diện: đỏ và vàng, hoa mai, hoa đào, lì xì, đèn lồng, con dê; chữ "Chúc Mừng Năm Mới 2027 - Đinh Mùi".
 
-## Game 2: Đấu trí IQ 1 vs 1
+## Game 2: Đua trí IQ
+
+> Cập nhật theo yêu cầu người dùng sau khi chạy thật: tối đa **10 người** đua cùng lúc (mặc định), vẫn chọn được solo 2 người. Xếp hạng theo số câu đúng rồi thời gian, bằng cả hai thì đồng hạng. Người mất mạng không làm cả nhóm phải chờ. Các mục dưới viết cho 2 người thì áp dụng tương tự cho cả nhóm.
 
 - Quét QR để tham gia, như Bingo. Hai người đầu tiên là hai đấu thủ, người vào sau là khán giả xếp hàng. (ĐX)
 - Chủ phòng chọn 10, 15 hoặc 20 câu, mặc định 15. (ĐX)

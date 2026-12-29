@@ -95,7 +95,7 @@ function lobby() {
   paint('lobby-host', html`<header data-r="top"></header><div class="lobby"><section class="invite" data-r="invite"></section><section>
       <h1>Chơi gì trước?</h1><div class="games">
         <button class="game g-bingo" data-game="bingo"><b>Bingo Tết</b><span>Cả nhóm cùng chơi. Đủ một hàng ngang hoặc cột dọc là thắng.</span></button>
-        <button class="game g-iq" data-game="iq"><b>Đấu trí 1 vs 1</b><span>Hai người thi trả lời, hai chú dê chạy đua về đích.</span></button></div>
+        <button class="game g-iq" data-game="iq"><b>Đua trí</b><span>2 đến 10 người cùng trả lời, đàn dê chạy đua về đích.</span></button></div>
       <h2 data-r="count"></h2><div class="people" data-r="people"></div></section></div>`, {
     top: topbar(), invite, people: names, count: state.count ? `${state.count} người trong phòng` : 'Chưa có ai vào phòng',
   });
@@ -149,6 +149,7 @@ document.addEventListener('click', (e) => {
   else if (d.host) host(d.host);
   else if (d.game) host('game', { game: d.game });
   else if (d.mark) tapNumber(b, state.view, net.send);
+  else if (d.size) host('size', { size: Number(d.size) });
   else if (d.countPick) { setCount(Number(d.countPick)); render(); }
   else if (d.choice) net.send({ t: 'play', a: 'answer', index: state.view.index, choice: Number(d.choice) });
 });

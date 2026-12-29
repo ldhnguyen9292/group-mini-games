@@ -103,7 +103,7 @@ test('switching game keeps everyone in the room', async () => {
   const a = await join(h, 'An');
   const b = await join(h, 'Bình');
   h.send({ t: 'host', a: 'game', game: 'iq' });
-  await a.until(() => a.state.game === 'iq' && a.state.view.pair.length === 2);
+  await a.until(() => a.state.game === 'iq' && a.state.view.racers.length === 2);
   h.send({ t: 'host', a: 'start', count: 10 });
   await b.until(() => b.state.view.phase === 'countdown');
 });

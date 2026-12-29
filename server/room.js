@@ -86,6 +86,7 @@ export class Room {
   detach(conn) {
     this.screens.delete(conn);
     this.people.get(conn.id)?.conns.delete(conn);
+    if (conn.id && !this.people.get(conn.id)?.conns.size) this.games[this.game]?.left?.(conn.id);
     this.changed();
   }
 
