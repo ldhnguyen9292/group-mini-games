@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createIq, COUNTDOWN_MS, QUESTION_MS, REVEAL_MS } from '../server/games/iq.js';
+import { QUESTIONS } from '../server/questions.js';
+import { fakeCtx } from './helpers.js';
+
+const right = (v) => v.q.options.indexOf(QUESTIONS.find((q) => q.id === v.q.id).options[0]);
+
+function setup(n = 2, count = 10) {
+  const f = fakeCtx(n);
+  const game = createIq(f.ctx);
+  f.ctx.ids().forEach((id) => game.join(id));
+  const start = () => { game.host('start', { count }); f.tick(COUNTDOWN_MS); };
+  const answer = (id, ok, extra = {}) => {
+    const v = game.view(id);
+    game.player(id, { a: 'answer', index: v.index, choice: ok ? right(v) : (right(v) + 1) % 4, ...extra });
+  };
+  const playAll = (fn) => {
+    for (let i = 0; i < count; i++) { fn(i); f.tick(REVEAL_MS); }
+  };
+  return { ...f, game, start, answer, playAll };
+}
+
+test('needs two online people', () => {
+  const f = setup(2);
+  f.people.set('p2', false);
+  f.start();
+  assert.equal(f.game.view(null).phase, 'lobby');
+  f.people.set('p2', true);
+  f.start();
+  assert.equal(f.game.view(null).phase, 'question');
+});
+
+test('answer and opponent choice stay secret until the reveal', () => {
+  const f = setup(3);
+  f.start();
+  f.answer('p1', true);
+  for (const id of [null, 'p1', 'p2', 'p3']) {
+    const v = f.game.view(id);
+    assert.equal(v.reveal, undefined);
+    assert.ok(!JSON.stringify(v).includes('"why"'));
+    assert.ok(v.pair.every((p) => p.choice === undefined && p.score === 0));
+  }
+  assert.equal(f.game.view('p1').mine, right(f.game.view('p1')));
+  assert.equal(f.game.view('p2').mine, null);
+  f.answer('p2', false);
+  const v = f.game.view('p2');
+  assert.equal(v.phase, 'reveal');
+  assert.equal(v.reveal.correct, right(v));
+  assert.deepEqual(v.pair.map((p) => p.score), [1, 0]);
+});
+
+test('time runs out after 30 s and silence counts as wrong', () => {
+  const f = setup();
+  f.start();
+  f.answer('p1', true);
+  f.tick(QUESTION_MS - 1);
+  assert.equal(f.game.view(null).phase, 'question');
+  f.tick(1);
+  assert.equal(f.game.view(null).phase, 'reveal');
+  assert.deepEqual(f.game.view(null).pair.map((p) => p.score), [1, 0]);
+  f.tick(REVEAL_MS);
+  assert.equal(f.game.view(null).index, 1);
+});
+
+test('choice is final, late or invalid answers do nothing, spectators cannot answer', () => {
+  const f = setup(3);
+  f.start();
+  f.answer('p1', false);
+  f.answer('p1', true);
+  f.answer('p3', true);
+  f.game.player('p2', { a: 'answer', index: 0, choice: 7 });
+  f.game.player('p2', { a: 'answer', index: 0, choice: '1' });
+  assert.equal(f.game.view(null).phase, 'question');
+  f.tick(QUESTION_MS + REVEAL_MS);
+  assert.deepEqual(f.game.view(null).pair.map((p) => p.score), [0, 0]);
+  // Câu trả lời cho câu 0 tới khi đã sang câu 1.
+  f.answer('p2', true, { index: 0 });
+  assert.equal(f.game.view('p2').mine, null);
+});
+
+test('more correct answers wins', () => {
+  const f = setup();
+  f.start();
+  f.playAll((i) => { f.answer('p1', i < 3); f.answer('p2', i < 5); });
+  const v = f.game.view(null);
+  assert.equal(v.phase, 'finish');
+  assert.equal(v.result.winner, 'p2');
+  assert.deepEqual(v.pair.map((p) => p.score), [3, 5]);
+  assert.ok(v.result.verdicts.p1.title && v.result.verdicts.p2.line);
+});
+
+test('equal score is settled by time on correct answers, equal time is a draw', () => {
+  const f = setup();
+  f.start();
+  f.playAll(() => { f.answer('p2', true); f.tick(500); f.answer('p1', true); });
+  assert.equal(f.game.view(null).result.winner, 'p2');
+  const g = setup();
+  g.start();
+  g.playAll(() => { g.answer('p2', true); g.answer('p1', true); });
+  assert.equal(g.game.view(null).result.winner, null);
+});
+
+test('no question repeats until the bank runs out, categories are mixed', () => {
+  const f = setup(2, 20);
+  const seen = [];
+  const matches = Math.floor(QUESTIONS.length / 20);
+  for (let m = 0; m < matches; m++) {
+    f.game.host(m ? 'rematch' : 'start', { count: 20 });
+    f.tick(COUNTDOWN_MS);
+    const cats = new Set();
+    f.playAll(() => { const v = f.game.view(null); seen.push(v.q.id); cats.add(v.q.cat); f.answer('p1', true); f.answer('p2', true); });
+    if (m === 0) assert.equal(cats.size, 8);
+  }
+  assert.equal(new Set(seen).size, matches * 20);
+  f.game.host('rematch', { count: 20 });
+  f.tick(COUNTDOWN_MS);
+  assert.equal(f.game.view(null).phase, 'question');
+});
+
+test('new pair sends players to the back and skips offline people', () => {
+  const f = setup(4);
+  f.start();
+  f.playAll(() => { f.answer('p1', true); f.answer('p2', true); });
+  f.people.set('p3', false);
+  f.game.host('newPair');
+  assert.deepEqual(f.game.view(null).pair.map((p) => p.id), ['p4', 'p1']);
+});
+
+test('only 10, 15 or 20 questions, default 15', () => {
+  const f = setup();
+  f.game.host('start', { count: 9999 });
+  assert.equal(f.game.view(null).total, 15);
+});
+
+test('stop cancels the match and its timers', () => {
+  const f = setup();
+  f.start();
+  f.game.stop();
+  f.tick(QUESTION_MS * 3);
+  assert.equal(f.game.view(null).phase, 'lobby');
+});
