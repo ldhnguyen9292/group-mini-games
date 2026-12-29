@@ -26,14 +26,17 @@ export function connect({ onMessage, onStatus }) {
   let heard = 0;
   let lostSince = 0;
   let timer = 0;
+  let retry = 0;
 
   const raw = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
   const resume = () => raw({ t: 'resume', code: active.code, token: active.token });
 
   function open() {
     clearTimeout(timer);
+    const old = ws;
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     const mine = ws;
+    old?.close();
     heard = Date.now();
     ws.onopen = () => {
       tries = 0;
@@ -62,13 +65,13 @@ export function connect({ onMessage, onStatus }) {
       if (snapshot) return raw({ t: 'restore', token: active.token, snapshot });
       // Người chơi chờ chủ phòng khôi phục phòng.
       lostSince ||= Date.now();
-      if (Date.now() - lostSince < 90_000) {
-        onStatus('waiting');
-        setTimeout(() => active && resume(), 3000);
-        return;
-      }
+      // Không xoá vé: chủ phòng có thể quay lại rất muộn.
+      onStatus('waiting');
+      clearTimeout(retry);
+      retry = setTimeout(() => active && resume(), Date.now() - lostSince < 90_000 ? 3000 : 10_000);
+      return;
     }
-    if (m.t === 'error' && active) { session.clear(active.code); active = null; onStatus('ok'); return onMessage({ t: 'gone' }); }
+    if (m.t === 'error' && active && ['bad_token', 'bad_snapshot', 'expired'].includes(m.code)) { session.clear(active.code); active = null; onStatus('ok'); return onMessage({ t: 'gone' }); }
     onMessage(m);
   }
 
@@ -80,13 +83,20 @@ export function connect({ onMessage, onStatus }) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (ws?.readyState === 3) open();
-    else raw({ t: 'ping' });
+    else {
+      // Vừa mở khoá máy: kết nối có thể đã chết mà trình duyệt chưa biết.
+      const asked = Date.now();
+      raw({ t: 'ping' });
+      setTimeout(() => { if (heard < asked && ws?.readyState === 1) { onStatus('offline'); open(); } }, 3000);
+    }
   });
 
   return {
     open,
     enter(m) { if (ws?.readyState === 1) raw(m); else queued = m; },
     resumeAs(code, s) { active = { code, ...s }; if (ws?.readyState === 1) resume(); },
+    // Về trang chủ nhưng vẫn giữ vé để quay lại được.
+    leave() { active = null; lostSince = 0; clearTimeout(retry); onStatus('ok'); },
     send: raw,
   };
 }

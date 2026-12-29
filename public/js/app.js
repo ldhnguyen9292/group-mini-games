@@ -23,7 +23,9 @@ const offline = document.getElementById('offline');
 const net = connect({
   onStatus(s) {
     offline.hidden = s === 'ok';
-    offline.textContent = s === 'waiting' ? 'Phòng đang được khôi phục, chờ chủ phòng một chút...' : 'Mất kết nối, đang nối lại...';
+    offline.innerHTML = s === 'waiting'
+      ? html`Phòng đang tạm nghỉ, chờ chủ phòng mở lại trang. Vé của bạn vẫn còn. <button class="link" data-act="leave">Về trang chủ</button>`
+      : 'Mất kết nối, đang nối lại...';
   },
   onMessage(m) {
     if (m.t === 'welcome') {
@@ -121,6 +123,7 @@ const actions = {
   'create-screen': () => net.enter({ t: 'create', mode: 'screen' }),
   back: (b) => net.resumeAs(b.dataset.code, session.get(b.dataset.code)),
   home: () => { joinCode = ''; error = ''; history.replaceState(null, '', '/'); render(); },
+  leave() { net.leave(); me = state = null; actions.home(); },
   mute: () => { toggleMute(); render(); },
   invite: () => openDialog(html`<div class="invite"><img src="/qr.svg?r=${me.code}" alt="Mã QR vào phòng ${me.code}"><p>Quét QR để vào phòng</p><strong class="code">${me.code}</strong>
     <button class="btn" data-act="close">Đóng</button></div>`),

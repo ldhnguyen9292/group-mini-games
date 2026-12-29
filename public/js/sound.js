@@ -1,9 +1,10 @@
 // Âm thanh tạo trực tiếp, không cần file.
 let ctx = null;
-export let muted = localStorage.getItem('mg:muted') === '1';
+export let muted = false;
+try { muted = localStorage.getItem('mg:muted') === '1'; } catch { /* trình duyệt chặn lưu trữ */ }
 export function toggleMute() {
   muted = !muted;
-  localStorage.setItem('mg:muted', muted ? '1' : '0');
+  try { localStorage.setItem('mg:muted', muted ? '1' : '0'); } catch { /* như trên */ }
   if (muted) window.speechSynthesis?.cancel();
   return muted;
 }

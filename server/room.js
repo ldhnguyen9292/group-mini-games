@@ -14,9 +14,14 @@ const isText = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= 
 
 export function cleanName(raw) {
   if (typeof raw !== 'string') return '';
-  const text = raw.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+  const text = raw.replace(/[\p{Cc}\p{Cf}]/gu, '').normalize('NFC').replace(/\s+/g, ' ').trim();
   return [...text].slice(0, 16).join('').trim();
 }
+
+// Lỗi của một phòng không được làm sập máy chủ của mọi phòng khác.
+const guard = (fn) => () => {
+  try { fn(); } catch (e) { console.error('room failed', e); }
+};
 
 export class Room {
   constructor(code, mode) {
@@ -32,7 +37,7 @@ export class Room {
     this.touch();
     const ctx = {
       now: Date.now,
-      later: (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); },
+      later: (fn, ms) => { const t = setTimeout(guard(fn), ms); return () => clearTimeout(t); },
       changed: () => this.changed(),
       changedFor: (id) => { this.sendTo(id); this.saveSoon(); },
       rng: () => randomInt(2 ** 32) / 2 ** 32,
@@ -52,7 +57,7 @@ export class Room {
     const taken = new Set([...this.people.values()].map((p) => p.name.toLowerCase()));
     let name = base;
     for (let i = 2; taken.has(name.toLowerCase()); i++) {
-      name = [...base].slice(0, 16 - String(i).length - 1).join('') + ' ' + i;
+      name = [...base].slice(0, 16 - String(i).length - 1).join('').trimEnd() + ' ' + i;
     }
     const person = { id: 'p' + this.nextId++, token, name, conns: new Set() };
     this.people.set(person.id, person);
@@ -103,12 +108,12 @@ export class Room {
   changed() {
     if (this.dirty) return;
     this.dirty = true;
-    setImmediate(() => {
+    setImmediate(guard(() => {
       this.dirty = false;
       for (const c of this.screens) this.sendState(c);
       for (const p of this.people.values()) for (const c of p.conns) this.sendState(c);
       this.saveSoon();
-    });
+    }));
   }
 
   sendTo(id) {
@@ -134,13 +139,13 @@ export class Room {
   // Bản sao cho chủ phòng giữ, phòng khi máy chủ khởi động lại. Tối đa mỗi giây một lần.
   saveSoon() {
     if (this.saving) return;
-    this.saving = setTimeout(() => {
+    this.saving = setTimeout(guard(() => {
       this.saving = null;
       const conns = this.hostConns();
       if (!conns.length) return;
       const data = this.snapshot();
       for (const c of conns) c.send({ t: 'snapshot', data });
-    }, 1000);
+    }), 1000);
     this.saving.unref();
   }
 

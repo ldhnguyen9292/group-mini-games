@@ -18,6 +18,8 @@ function makeCard(rng) {
 const isNumber = (n) => Number.isInteger(n) && n >= 1 && n <= MAX;
 const isCard = (c) => Array.isArray(c) && c.length === 25 && c.every(isNumber) && new Set(c).size === 25;
 
+const isWinner = (w) => w && typeof w.id === 'string' && typeof w.name === 'string' && Number.isInteger(w.call);
+
 export function createBingo(ctx) {
   let round, cards, marks, called, winners, fresh, paused;
   let pending = null;
@@ -111,11 +113,11 @@ export function createBingo(ctx) {
       return { round, cards: [...cards], marks: [...marks].map(([id, s]) => [id, [...s]]), called: [...called], winners, fresh, paused };
     },
     restore(d) {
-      const ok = d && Array.isArray(d.cards) && d.cards.length <= 100 && d.cards.every((e) => Array.isArray(e) && isCard(e[1]))
+      const ok = d && Array.isArray(d.cards) && d.cards.length <= 100 && d.cards.every((e) => Array.isArray(e) && typeof e[0] === 'string' && isCard(e[1]))
         && Array.isArray(d.called) && d.called.every(isNumber) && new Set(d.called).size === d.called.length
         && Array.isArray(d.marks) && d.marks.every((e) => Array.isArray(e) && Array.isArray(e[1]))
-        && Array.isArray(d.winners) && Array.isArray(d.fresh)
-        && d.fresh.every((w) => w && isCard(w.card) && Array.isArray(w.line));
+        && Array.isArray(d.winners) && d.winners.every(isWinner) && Array.isArray(d.fresh)
+        && d.fresh.every((w) => isWinner(w) && isCard(w.card) && Array.isArray(w.line) && w.line.every((i) => Number.isInteger(i) && i >= 0 && i < 25));
       if (!ok) throw new Error('bad bingo snapshot');
       cancel?.();
       pending = cancel = null;

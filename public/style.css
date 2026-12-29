@@ -144,3 +144,5 @@ body:has([data-view=bingo-phone]) #decor { display: none; }
   .race { gap: .6rem; padding-block: .5rem; } .ask { gap: .5rem; } .q-body { min-height: 4rem; } .result { gap: .5rem; } .result h2 { font-size: 2.1rem; } .result article { padding: .6rem; } .result article .goat { width: 64px; }
   .picture svg { max-height: 19vh; } .q-body.with-pic { grid-template-columns: 1fr auto; } .home { padding-top: 5.5rem; }
 }
+
+.late .runner { transition-duration: 3.4s; } .late.running .l1, .late.running .l2, .late.running .body { animation-iteration-count: 13; }

@@ -17,7 +17,9 @@ function moveRunners(v) {
     const p = v.pair[i];
     // Chừa đoạn cuối cho màn nước rút cán đích.
     let at = (p.score / v.total) * 80;
-    if (v.phase === 'finish') at = !v.result.winner || v.result.winner === p.id ? 100 : Math.max(at, 20);
+    // Ai cũng về đích, người thua về sau.
+    if (v.phase === 'finish') at = 100;
+    lane.classList.toggle('late', v.phase === 'finish' && !!v.result.winner && v.result.winner !== p.id);
     lane.querySelector('.runner').style.setProperty('--at', at / 100);
     lane.classList.toggle('running', moving);
     lane.querySelector('em').textContent = `${p.score} câu đúng${p.online ? '' : ' · mất mạng'}`;

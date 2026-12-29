@@ -170,7 +170,10 @@ export function createIq(ctx) {
       return v;
     },
     snapshot() {
-      return { queue, used: [...used], running: phase !== 'lobby' && phase !== 'finish' };
+      // Chủ phòng có thể cũng là người chơi, nên không để lộ câu của trận đang đấu.
+      const running = phase !== 'lobby' && phase !== 'finish';
+      const hidden = new Set(running ? deck.map((q) => q.id) : []);
+      return { queue, used: [...used].filter((id) => !hidden.has(id)), running };
     },
     restore(d) {
       if (!d || !Array.isArray(d.queue) || !Array.isArray(d.used)) throw new Error('bad iq snapshot');

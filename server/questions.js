@@ -85,7 +85,7 @@ const RAW = {
     ['Nước nào có hình giống chiếc ủng trên bản đồ?', 'Ý', 'Pháp', 'Bồ Đào Nha', 'Hy Lạp', 'Chiếc ủng Ý như đang đá đảo Sicilia.'],
     ['Sa mạc Sahara nằm ở châu lục nào?', 'Châu Phi', 'Châu Á', 'Châu Úc', 'Nam Mỹ', 'Sahara phủ phần lớn Bắc Phi.'],
     ['Đại dương lớn nhất thế giới?', 'Thái Bình Dương', 'Đại Tây Dương', 'Ấn Độ Dương', 'Bắc Băng Dương', 'Thái Bình Dương chiếm khoảng một phần ba bề mặt Trái Đất.'],
-    ['Vịnh Hạ Long thuộc tỉnh nào?', 'Quảng Ninh', 'Thanh Hoá', 'Khánh Hoà', 'Nghệ An', 'Hạ Long là thành phố biển của Quảng Ninh.'],
+    ['Vịnh Hạ Long thuộc tỉnh nào?', 'Quảng Ninh', 'Thanh Hoá', 'Khánh Hoà', 'Nghệ An', 'Vịnh Hạ Long nằm ở vùng biển Quảng Ninh.'],
     ['Thủ đô của Canada?', 'Ottawa', 'Toronto', 'Vancouver', 'Montreal', 'Toronto đông dân hơn nhưng Ottawa là thủ đô.'],
     ['Nước nào KHÔNG có biên giới đất liền với Việt Nam?', 'Thái Lan', 'Lào', 'Campuchia', 'Trung Quốc', 'Giữa Việt Nam và Thái Lan là Lào và Campuchia.'],
     ['Núi Phú Sĩ ở nước nào?', 'Nhật Bản', 'Hàn Quốc', 'Trung Quốc', 'Nepal', 'Đây là ngọn núi cao nhất Nhật Bản.'],
