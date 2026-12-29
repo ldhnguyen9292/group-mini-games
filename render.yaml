@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: group-mini-games
+    runtime: node
+    plan: free
+    branch: dev
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
