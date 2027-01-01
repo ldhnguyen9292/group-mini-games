@@ -96,6 +96,12 @@ test('equal score is settled by time on correct answers, equal time is a draw', 
   f.start();
   f.playAll(() => { f.answer('p2', true); f.tick(500); f.answer('p1', true); });
   assert.equal(f.game.view(null).result.winner, 'p2');
+  // Mỗi người thắng tốc độ một nửa: bằng bước, bằng câu, thì xét tổng thời gian.
+  const h = setup();
+  h.start();
+  h.playAll((i) => { const [a, b] = i % 2 ? ['p1', 'p2'] : ['p2', 'p1']; h.answer(a, true); h.tick(i % 2 ? 300 : 500); h.answer(b, true); });
+  assert.equal(h.game.view(null).result.winner, 'p2');
+  assert.equal(h.game.view(null).result.tie, 'time');
   const g = setup();
   g.start();
   g.playAll(() => { g.answer('p2', true); g.answer('p1', true); });
@@ -166,7 +172,7 @@ test('group race is ranked by score then time, equal results share a rank', () =
     { id: 'p3', rank: 1 }, { id: 'p2', rank: 2 }, { id: 'p1', rank: 3 }, { id: 'p4', rank: 4 }, { id: 'p5', rank: 4 },
   ]);
   assert.equal(result.winner, 'p3');
-  assert.equal(result.byTime, true);
+  assert.equal(result.tie, null);
   assert.ok(Object.values(result.verdicts).every((v) => v.title && v.line));
 });
 
@@ -199,4 +205,56 @@ test('rematch goes on without people who left, new group lets newcomers in', () 
   f.game.host('abort');
   f.people.set('new', true); f.game.join('new');
   assert.equal(f.game.view(null).racers.length, 3);
+});
+
+test('each correct answer is 10 steps, the fastest correct people get up to 5 more', () => {
+  const f = setup(7, 10, 10);
+  f.start();
+  f.answer('p7', false); // nhanh nhất nhưng sai thì không được gì
+  for (const id of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']) { f.tick(100); f.answer(id, true); }
+  const v = f.game.view(null);
+  assert.equal(v.phase, 'reveal');
+  assert.deepEqual(v.racers.map((p) => p.gain), [15, 14, 13, 12, 11, 10, 0]);
+  assert.deepEqual(v.racers.map((p) => p.steps), [15, 14, 13, 12, 11, 10, 0]);
+  assert.deepEqual(v.racers.map((p) => p.place), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(v.maxSteps, 150);
+});
+
+test('in a solo only the faster correct person gets the bonus, same time shares it', () => {
+  const f = setup();
+  f.start();
+  f.answer('p2', true); f.tick(100); f.answer('p1', true);
+  assert.deepEqual(f.game.view(null).racers.map((p) => p.gain), [10, 15]);
+  f.tick(REVEAL_MS);
+  assert.deepEqual(f.game.view(null).racers.map((p) => p.gain), [undefined, undefined]);
+  f.answer('p1', true); f.answer('p2', true);
+  assert.deepEqual(f.game.view(null).racers.map((p) => p.steps), [25, 30]);
+});
+
+test('a fast person can pass someone with one more correct answer', () => {
+  const f = setup();
+  f.start();
+  // p1: 5 câu nhanh = 75 bước, p2: 6 câu (5 câu chậm) = 65 bước
+  f.playAll((i) => { f.answer('p1', i < 5); f.tick(100); f.answer('p2', i < 6); });
+  const v = f.game.view(null);
+  assert.deepEqual(v.racers.map((p) => p.steps), [75, 65]);
+  assert.equal(v.result.winner, 'p1');
+  assert.equal(v.result.tie, null);
+});
+
+test('equal steps: more correct answers wins, then time', () => {
+  const f = setup(7, 10, 10);
+  f.start();
+  // p1 đúng 2 câu nhanh nhất = 30 bước. p7 đúng 3 câu, luôn sau 5 người = 30 bước.
+  f.playAll((i) => {
+    f.answer('p1', i < 2); f.tick(100);
+    for (const id of ['p2', 'p3', 'p4', 'p5', 'p6']) f.answer(id, i < 3);
+    f.tick(100); f.answer('p7', i < 3);
+  });
+  const v = f.game.view(null);
+  const steps = Object.fromEntries(v.racers.map((p) => [p.id, p.steps]));
+  assert.equal(steps.p1, 30);
+  assert.equal(steps.p7, 30);
+  const rank = (id) => v.result.order.find((o) => o.id === id).rank;
+  assert.ok(rank('p7') < rank('p1'));
 });

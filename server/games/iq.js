@@ -6,6 +6,9 @@ export const QUESTION_MS = 30_000;
 export const REVEAL_MS = 4000;
 const COUNTS = [10, 15, 20];
 export const SIZES = [10, 2]; // đua cả nhóm hoặc solo
+const STEP = 10; // bước cho mỗi câu đúng
+const GROUP_BONUS = [5, 4, 3, 2, 1]; // thưởng thêm cho 5 người đúng nhanh nhất
+const SOLO_BONUS = [5];
 
 export function createIq(ctx) {
   let queue = [];
@@ -65,7 +68,7 @@ export function createIq(ctx) {
     index = 0;
     result = null;
     answers = new Map();
-    score = new Map(racers.map((id) => [id, { correct: 0, ms: 0 }]));
+    score = new Map(racers.map((id) => [id, { correct: 0, ms: 0, steps: 0, gain: 0 }]));
     phase = 'countdown';
     endsAt = ctx.now() + COUNTDOWN_MS;
     schedule(ask, COUNTDOWN_MS);
@@ -83,11 +86,16 @@ export function createIq(ctx) {
   function reveal() {
     cancel?.();
     phase = 'reveal';
-    for (const [id, a] of answers) {
-      if (a.choice !== deck[index].correct) continue;
+    const bonus = racers.length > 2 ? GROUP_BONUS : SOLO_BONUS;
+    const right = [...answers].filter(([, a]) => a.choice === deck[index].correct);
+    for (const s of score.values()) s.gain = 0;
+    for (const [id, { ms }] of right) {
       const s = score.get(id);
+      const ahead = right.filter(([, a]) => a.ms < ms).length;
+      s.gain = STEP + (bonus[ahead] ?? 0);
+      s.steps += s.gain;
       s.correct++;
-      s.ms += a.ms;
+      s.ms += ms;
     }
     endsAt = ctx.now() + REVEAL_MS;
     schedule(advance, REVEAL_MS);
@@ -106,11 +114,13 @@ export function createIq(ctx) {
     ctx.changed();
   }
 
-  // Đúng nhiều hơn xếp trên, bằng điểm thì ai nhanh hơn; bằng cả hai thì đồng hạng.
+  const placeOf = (id) => 1 + racers.filter((r) => score.get(r).steps > score.get(id).steps).length;
+
+  // Đi được nhiều bước hơn xếp trên; bằng bước thì xét số câu đúng, rồi tổng thời gian; bằng hết thì đồng hạng.
   function rank() {
     const s = (id) => score.get(id);
-    const ids = [...racers].sort((a, b) => s(b).correct - s(a).correct || s(a).ms - s(b).ms);
-    const same = (a, b) => s(a).correct === s(b).correct && s(a).ms === s(b).ms;
+    const ids = [...racers].sort((a, b) => s(b).steps - s(a).steps || s(b).correct - s(a).correct || s(a).ms - s(b).ms);
+    const same = (a, b) => s(a).steps === s(b).steps && s(a).correct === s(b).correct && s(a).ms === s(b).ms;
     const order = [];
     ids.forEach((id, i) => order.push({ id, rank: i && same(id, ids[i - 1]) ? order[i - 1].rank : i + 1 }));
     const winner = order[1].rank === 1 ? null : ids[0];
@@ -122,10 +132,11 @@ export function createIq(ctx) {
     };
     return {
       winner, order,
-      byTime: winner !== null && s(ids[0]).correct === s(ids[1]).correct,
+      // Nhất và nhì bằng bước thì hơn nhau nhờ gì.
+      tie: winner === null || s(ids[0]).steps !== s(ids[1]).steps ? null : s(ids[0]).correct === s(ids[1]).correct ? 'time' : 'correct',
       verdicts: Object.fromEntries(order.map(({ id, rank: r }) => [id, verdict({
         correct: s(id).correct, total: deck.length, outcome: outcome(r), rng: ctx.rng,
-        margin: s(ids[0]).correct - s(r === 1 ? ids[1] : id).correct,
+        margin: (s(ids[0]).steps - s(r === 1 ? ids[1] : id).steps) / STEP,
       })])),
     };
   }
@@ -177,9 +188,13 @@ export function createIq(ctx) {
           id: pid, name: ctx.name(pid), online: ctx.online(pid),
           answered: phase === 'question' && answers.has(pid),
           score: phase === 'lobby' ? 0 : score.get(pid).correct,
+          steps: phase === 'lobby' ? 0 : score.get(pid).steps,
+          gain: open ? score.get(pid).gain : undefined,
+          place: open ? placeOf(pid) : undefined,
           ms: phase === 'finish' ? score.get(pid).ms : undefined,
           choice: open ? answers.get(pid)?.choice ?? null : undefined,
         })),
+        maxSteps: (phase === 'lobby' ? count : deck.length) * (STEP + GROUP_BONUS[0]),
         queue: queue.filter((q) => !shown.includes(q) && ctx.online(q)).map(ctx.name),
       };
       if (phase === 'question' || open) {

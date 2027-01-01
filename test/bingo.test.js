@@ -11,7 +11,7 @@ function setup(n) {
   return { ...f, game, draw };
 }
 
-// Dựng ván với vé và các số đã sổ cho trước.
+// Dựng ván với vé và các số đã xổ cho trước.
 function stage(cards, called) {
   const f = setup(Object.keys(cards).length);
   f.game.restore({ round: 1, cards: Object.entries(cards), marks: [], called, winners: [], fresh: [], paused: false });
@@ -87,7 +87,7 @@ test('everyone completing on the same number wins together, marks not needed', (
   assert.deepEqual(v.fresh.map((w) => w.id), ['p1', 'p2']);
   assert.equal(f.game.view('p1').won, true);
   assert.equal(f.game.view('p3').won, false);
-  // Phải bấm tiếp tục thì mới sổ được, và người đã thắng không được báo lại.
+  // Phải bấm tiếp tục thì mới xổ được, và người đã thắng không được báo lại.
   f.draw();
   assert.equal(f.game.view(null).called.length, 5);
   f.game.host('continue');

@@ -38,7 +38,8 @@ test('an error while drawing one room does not stop the process', async () => {
   let logged = 0;
   console.error = () => { logged++; };
   room.attach({ base: '', send() {} }, null);
-  await new Promise((r) => setTimeout(r, 20));
+  // Chờ theo sự việc, không chờ cứng, để máy bận cũng không rớt.
+  for (let i = 0; i < 200 && !logged; i++) await new Promise((r) => setTimeout(r, 10));
   console.error = log;
   assert.equal(logged, 1);
 });

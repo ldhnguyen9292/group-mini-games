@@ -14,21 +14,36 @@ export const getCount = () => count;
 const many = (v) => v.racers.length > 2;
 
 const track = (v) => html`<div class="track">${v.racers.map((p, i) => html`<div class="lane" data-lane="${i}" ${color(i)}>
-  <span class="who"><b>${p.name}</b> <em></em></span><div class="run"><div class="runner">${runner(i)}</div></div></div>`)}<div class="flag" aria-hidden="true"></div></div>`;
+  <span class="who"><b>${p.name}</b> <em></em></span><div class="run"><div class="runner">${runner(i)}<span class="gain"></span></div></div></div>`)}<div class="flag" aria-hidden="true"></div></div>`;
+
+// Số bước của người đúng nhanh nhất câu vừa rồi.
+const best = (v) => Math.max(...v.racers.map((p) => p.gain ?? 0));
+
+// Người đua thấy mình được bao nhiêu bước, màn hình lớn thấy ai nhanh nhất.
+function gained(v, me) {
+  const mine = v.racers.find((p) => p.id === me.id);
+  const top = v.racers.filter((p) => p.gain && p.gain === best(v));
+  if (mine) return `${mine.gain ? `+${mine.gain}${top.includes(mine) ? ', nhanh nhất!' : ''}` : 'Đứng yên'} · Hạng ${mine.place}/${v.racers.length}`;
+  if (!top.length) return 'Không ai đúng, cả đàn đứng yên!';
+  return top.length > 2 ? `${top.length} người cùng nhanh nhất, +${best(v)} bước` : `Nhanh nhất: ${top.map((p) => p.name).join(' và ')}, +${best(v)} bước`;
+}
 
 function moveRunners(v) {
   const moving = v.phase === 'finish' || v.phase === 'reveal';
   $$('[data-lane]').forEach((lane, i) => {
     const p = v.racers[i];
     // Chừa đoạn cuối cho màn nước rút cán đích.
-    let at = (p.score / v.total) * 80;
+    let at = (p.steps / v.maxSteps) * 80;
     // Ai cũng về đích, người thua về sau.
     if (v.phase === 'finish') at = 100;
     const place = v.phase === 'finish' ? v.result.order.find((o) => o.id === p.id).rank - 1 : 0;
     lane.style.setProperty('--late', many(v) ? place * 0.28 : place * 1.8);
     lane.querySelector('.runner').style.setProperty('--at', at / 100);
     lane.classList.toggle('running', moving);
-    lane.querySelector('em').textContent = `${p.score}${many(v) ? '' : ' câu đúng'}${p.online ? '' : ' · mất mạng'}`;
+    lane.querySelector('em').textContent = `${p.steps}${many(v) ? '' : ' bước'}${p.online ? '' : ' · mất mạng'}`;
+    const gain = lane.querySelector('.gain');
+    gain.textContent = p.gain ? `+${p.gain}` : '';
+    gain.classList.toggle('top', p.gain > 0 && p.gain === best(v));
     lane.querySelector('.who').classList.toggle('answered', p.answered);
   });
 }
@@ -48,7 +63,7 @@ function question(v, me) {
   if (!v.q) return '';
   const playing = v.racers.some((p) => p.id === me.id);
   const locked = !playing || v.mine !== null || v.reveal;
-  return html`<div class="q-head"><span class="chip">${v.q.catName}</span><span>Câu ${v.index + 1}/${v.total}</span><span class="clock" data-clock></span></div>
+  return html`<div class="q-head ${v.reveal ? 'open' : ''}"><span class="chip">${v.q.catName}</span><span>Câu ${v.index + 1}/${v.total}</span><span class="clock" data-clock></span>${v.reveal && html`<span class="gained">${gained(v, me)}</span>`}</div>
     <div class="bar"><i data-bar></i></div>
     <div class="q-body ${v.q.svg ? 'with-pic' : ''}"><h2>${v.q.q}</h2>${picture(v.q)}</div>
     <div class="options">${v.q.options.map((o, i) => {
@@ -60,7 +75,7 @@ function question(v, me) {
     <p class="why">${v.reveal ? v.reveal.why : playing && v.mine !== null ? many(v) ? `Đã chốt! ${v.racers.filter((p) => p.answered).length}/${v.racers.length} người đã trả lời.` : 'Đã chốt! Chờ đối thủ...' : ''}</p>`;
 }
 
-const scoreLine = (p, v) => html`<p class="score"><b>${p.score}/${v.total}</b> câu đúng${p.score > 0 ? `, trung bình ${(p.ms / p.score / 1000).toFixed(1).replace('.', ',')} giây/câu` : ''}</p>`;
+const scoreLine = (p, v) => html`<p class="score"><b>${p.steps} bước</b>, đúng ${p.score}/${v.total} câu${p.score > 0 ? `, trung bình ${(p.ms / p.score / 1000).toFixed(1).replace('.', ',')} giây/câu` : ''}</p>`;
 
 const duel = (v) => html`<div class="cards">${v.racers.map((p, i) => html`<article class="${v.result.winner === p.id ? 'win' : ''}" ${color(i)}>${runner(i)}
   <h3>${p.name}</h3><p class="title">${v.result.verdicts[p.id].title}</p><p>${v.result.verdicts[p.id].line}</p>${scoreLine(p, v)}</article>`)}</div>`;
@@ -78,7 +93,7 @@ function result(v, me) {
   const first = v.result.order.filter((o) => o.rank === 1).length;
   const ready = v.racers.filter((p) => p.online).length >= 2;
   return html`<section class="result"><h2>${w ? `${w.name} ${many(v) ? 'về nhất!' : 'thắng!'}` : many(v) && first < v.racers.length ? `${first} người đồng hạng nhất!` : 'Hoà nhau!'}</h2>
-    ${v.result.byTime && html`<p>Bằng điểm, ${many(v) ? 'về nhất' : 'thắng'} nhờ trả lời nhanh hơn.</p>`}
+    ${v.result.tie && html`<p>Bằng số bước, ${many(v) ? 'về nhất' : 'thắng'} nhờ ${v.result.tie === 'time' ? 'trả lời nhanh hơn' : 'đúng nhiều câu hơn'}.</p>`}
     ${many(v) ? ranking(v, me) : duel(v)}
     <p class="muted">Chỉ là trò vui, không phải chỉ số IQ thật đâu nha.</p>
     <div class="row">${me.host ? html`<button class="btn" data-host="rematch" ${ready ? '' : html`disabled`}>Đấu lại</button><button class="btn ghost" data-host="newGroup">${v.size === 2 ? 'Cặp mới' : 'Lượt mới'}</button>` : html`<p>Chờ chủ phòng mở trận tiếp theo.</p>`}</div></section>`;
@@ -87,7 +102,7 @@ function result(v, me) {
 function lobby(s, v, me) {
   const n = v.racers.length;
   const slot = (p, i) => html`<div class="slot" ${color(i)}>${p ? runner(i) : goat('#0002', '#0002')}<b>${p ? p.name : 'Chờ người vào...'}</b>${p && p.id === me.id && html`<small>Là bạn đó!</small>`}</div>`;
-  return html`${s.notice && html`<p class="notice">${s.notice}</p>`}<h1>Đua trí</h1><p>Mỗi câu 30 giây. Đúng nhiều hơn thì chạy trước, hết câu là về đích.</p>
+  return html`${s.notice && html`<p class="notice">${s.notice}</p>`}<h1>Đua trí</h1><p>Mỗi câu 30 giây. Đúng được 10 bước, ${v.size === 2 ? 'ai đúng nhanh hơn được thêm 5' : 'ai đúng càng nhanh càng được thêm, tới 5 bước'}. Sai thì đứng yên.</p>
     ${n > 2 ? html`<div class="grid">${v.racers.map(slot)}</div>` : html`<div class="versus">${slot(v.racers[0], 0)}<span>VS</span>${slot(v.racers[1], 1)}</div>`}
     ${v.queue.length > 0 && html`<p class="muted">Đang xếp hàng: ${v.queue.join(', ')}</p>`}
     ${me.host ? html`<div class="settings"><div class="counts" role="group" aria-label="Số người đua">${[[10, 'Cả nhóm (tới 10)'], [2, 'Solo 2 người']].map(([k, label]) => html`<button data-size="${k}" aria-pressed="${k === v.size}">${label}</button>`)}</div>

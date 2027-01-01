@@ -4,8 +4,8 @@ Trang web mini game cho nhóm bạn ngồi chung một chỗ. Mọi người qu�
 
 ## Có gì
 
-- **Bingo Tết**: mỗi người một vé 5×5 ngẫu nhiên, không ai giống ai. Chủ phòng sổ từng số một. Đủ một hàng ngang hoặc cột dọc là BINGO, đường chéo không tính.
-- **Đua trí**: 2 đến 10 người (hoặc solo 2 người), 10, 15 hoặc 20 câu thuộc 8 lĩnh vực, mỗi câu 30 giây. Đàn dê chạy đua theo số câu đúng.
+- **Bingo Tết**: mỗi người một vé 5×5 ngẫu nhiên, không ai giống ai. Chủ phòng xổ từng số một. Đủ một hàng ngang hoặc cột dọc là BINGO, đường chéo không tính.
+- **Đua trí**: 2 đến 10 người (hoặc solo 2 người), 10, 15 hoặc 20 câu thuộc 8 lĩnh vực, mỗi câu 30 giây. Mỗi câu đúng được 10 bước, 5 người đúng nhanh nhất được thêm 5, 4, 3, 2, 1 bước (solo: người đúng nhanh hơn thêm 5). Đàn dê chạy đua theo số bước.
 
 Hai cách mở phòng: **có màn hình lớn** (laptop/TV trình chiếu, mọi người cầm điện thoại) hoặc **chỉ có điện thoại** (điện thoại chủ phòng vừa điều khiển vừa chơi).
 

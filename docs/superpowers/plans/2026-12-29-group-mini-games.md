@@ -24,7 +24,7 @@
 ## Review Focus
 
 1. An answer that arrives after its question closed must not count for the next question (Task 3).
-2. Double-tapping SỔ SỐ must draw one number (Task 2).
+2. Double-tapping XỔ SỐ must draw one number (Task 2).
 3. A name containing HTML must show as text on every screen (Task 5).
 4. Server restart mid-Bingo: same cards and called numbers return (Task 4).
 5. A disconnected person must not be picked for an IQ pair (Task 3).
